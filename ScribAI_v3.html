@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>ScribAI — AI Tutor</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+<style>
+  :root{
+    --dark:#0A1F44;--blue:#1A73E8;--orange:#FF6B35;
+    --ora2:#FF9A3C;--white:#FFFFFF;--gray:#6B8AB0;--light:#E8F0FE;
+    --green:#22C55E;--gold:#FFD700;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{background:var(--dark);font-family:'Sora',sans-serif;min-height:100vh;
+    display:flex;flex-direction:column;align-items:center;overflow-x:hidden;}
+  .bg-dots{position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:radial-gradient(circle,rgba(255,255,255,.04) 1px,transparent 1px);
+    background-size:32px 32px;}
+  .bg-glow1{position:fixed;top:-150px;right:-150px;width:500px;height:500px;border-radius:50%;
+    background:radial-gradient(circle,rgba(26,115,232,.18) 0%,transparent 70%);pointer-events:none;z-index:0;}
+  .bg-glow2{position:fixed;bottom:-120px;left:-120px;width:380px;height:380px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,107,53,.14) 0%,transparent 70%);pointer-events:none;z-index:0;}
+  .phone{position:relative;z-index:1;width:100%;max-width:420px;min-height:100vh;
+    display:flex;flex-direction:column;padding-bottom:16px;}
+
+  .header{display:flex;align-items:center;justify-content:space-between;
+    padding:20px 20px 12px;border-bottom:1px solid rgba(255,255,255,.07);}
+  .logo-wrap{display:flex;align-items:center;gap:10px;}
+  .logo-dot{width:36px;height:36px;border-radius:10px;background:var(--orange);
+    display:flex;align-items:center;justify-content:center;font-size:18px;
+    box-shadow:0 0 18px rgba(255,107,53,.5);animation:pdot 2s ease-in-out infinite;}
+  @keyframes pdot{0%,100%{box-shadow:0 0 18px rgba(255,107,53,.5);}50%{box-shadow:0 0 32px rgba(255,107,53,.85);}}
+  .logo-text{font-size:22px;font-weight:800;color:#fff;letter-spacing:-.5px;}
+  .logo-text span{color:var(--orange);}
+  .badge{background:rgba(26,115,232,.2);border:1px solid rgba(26,115,232,.4);
+    border-radius:20px;padding:4px 12px;font-size:10px;font-weight:600;
+    color:var(--blue);letter-spacing:.5px;text-transform:uppercase;}
+
+  /* Stats bar */
+  .stats-bar{display:flex;align-items:center;padding:8px 20px;
+    background:rgba(255,255,255,.03);border-bottom:1px solid rgba(255,255,255,.05);}
+  .stat{display:flex;align-items:center;gap:5px;flex:1;justify-content:center;}
+  .stat:not(:last-child){border-right:1px solid rgba(255,255,255,.07);}
+  .stat-val{font-size:15px;font-weight:700;color:#fff;}
+  .stat-lbl{font-size:9px;color:var(--gray);text-transform:uppercase;letter-spacing:.4px;}
+
+  /* Toast */
+  .streak-toast{position:fixed;top:80px;left:50%;transform:translateX(-50%) translateY(-80px);
+    background:linear-gradient(135deg,#FF6B35,#FFD700);color:#000;font-weight:700;
+    font-size:13px;padding:10px 20px;border-radius:40px;z-index:999;
+    transition:transform .4s cubic-bezier(.34,1.56,.64,1);white-space:nowrap;
+    box-shadow:0 4px 24px rgba(255,107,53,.5);}
+  .streak-toast.show{transform:translateX(-50%) translateY(0);}
+
+  /* Badge pop */
+  .badge-pop{position:fixed;bottom:100px;left:50%;transform:translateX(-50%) scale(0);
+    background:linear-gradient(135deg,#1a1a2e,#16213e);border:2px solid var(--gold);
+    border-radius:16px;padding:14px 20px;text-align:center;z-index:999;
+    transition:transform .4s cubic-bezier(.34,1.56,.64,1);}
+  .badge-pop.show{transform:translateX(-50%) scale(1);}
+  .badge-pop .badge-emoji{font-size:32px;}
+  .badge-pop .badge-title{font-size:13px;font-weight:700;color:var(--gold);margin-top:4px;}
+  .badge-pop .badge-sub{font-size:10px;color:rgba(255,255,255,.5);margin-top:2px;}
+
+  /* Subjects */
+  .subjects{display:flex;gap:8px;padding:14px 20px 10px;overflow-x:auto;scrollbar-width:none;}
+  .subjects::-webkit-scrollbar{display:none;}
+  .sp{flex-shrink:0;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;
+    cursor:pointer;transition:all .2s;border:1px solid rgba(255,255,255,.1);
+    color:var(--gray);background:rgba(255,255,255,.04);}
+  .sp.active{background:var(--orange);border-color:var(--orange);color:#fff;
+    box-shadow:0 0 14px rgba(255,107,53,.4);}
+  .sp:hover:not(.active){background:rgba(255,255,255,.08);color:#fff;}
+
+  /* Subject banner */
+  .sub-context{margin:0 20px 8px;padding:8px 14px;border-radius:12px;
+    background:rgba(26,115,232,.1);border:1px solid rgba(26,115,232,.2);
+    font-size:11px;color:#90CAF9;display:none;animation:fadeIn .3s ease;}
+  .sub-context.show{display:block;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:translateY(0);}}
+
+  /* Board */
+  .board-wrap{margin:10px 20px;border-radius:18px;overflow:hidden;
+    border:1px solid rgba(255,255,255,.08);flex-shrink:0;}
+  .board-header{background:rgba(255,255,255,.05);padding:10px 16px;
+    display:flex;align-items:center;justify-content:space-between;}
+  .board-title{font-size:11px;font-weight:600;color:var(--gray);letter-spacing:.5px;text-transform:uppercase;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px;}
+  .board-controls{display:flex;gap:6px;}
+  .bd{width:10px;height:10px;border-radius:50%;}
+  .bd:nth-child(1){background:#FF5F57;}.bd:nth-child(2){background:#FEBC2E;}.bd:nth-child(3){background:#28C840;}
+  .board-outer{background:#0D1B2A;height:260px;position:relative;overflow:hidden;}
+  .board-inner{position:absolute;top:0;left:0;right:0;min-height:260px;overflow-y:auto;scrollbar-width:none;}
+  .board-inner::-webkit-scrollbar{display:none;}
+  .board-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    height:260px;gap:10px;color:rgba(255,255,255,.15);}
+  .board-empty .ei{font-size:38px;}
+  .board-empty p{font-size:12px;}
+  #drawCanvas{display:none;width:100%;}
+  #drawCanvas.show{display:block;}
+  .text-layer{display:none;padding:16px 18px 24px;}
+  .text-layer.show{display:block;}
+  #boardText{font-family:'Space Mono',monospace;font-size:13px;line-height:1.85;
+    color:#E8F4FF;word-break:break-word;white-space:pre-wrap;}
+  #caret{display:inline-block;width:2px;height:14px;background:var(--orange);
+    vertical-align:text-bottom;margin-left:1px;animation:blink .7s step-end infinite;}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+  #hand{position:absolute;font-size:24px;pointer-events:none;z-index:10;display:none;
+    transition:left .05s linear,top .05s linear;}
+  #hand.show{display:block;}
+
+  /* Voice bar */
+  .vbar{display:none;margin:8px 20px 0;background:rgba(26,115,232,.12);
+    border:1px solid rgba(26,115,232,.25);border-radius:14px;
+    padding:10px 14px;align-items:center;gap:12px;}
+  .vbar.show{display:flex;}
+  .vbtn{width:38px;height:38px;border-radius:50%;flex-shrink:0;background:var(--blue);
+    border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    font-size:16px;transition:all .2s;box-shadow:0 0 12px rgba(26,115,232,.4);}
+  .vbtn.speaking{background:var(--orange);animation:vpulse 1s ease-in-out infinite;
+    box-shadow:0 0 20px rgba(255,107,53,.65);}
+  @keyframes vpulse{0%,100%{transform:scale(1);}50%{transform:scale(1.12);}}
+  .waves{display:flex;align-items:center;gap:3px;flex:1;}
+  .wb{width:3px;border-radius:3px;background:var(--blue);animation:widle 1.2s ease-in-out infinite;}
+  .wb.on{background:var(--orange);}
+  .wb:nth-child(1){height:8px;}.wb:nth-child(2){height:16px;animation-delay:.1s;}
+  .wb:nth-child(3){height:24px;animation-delay:.2s;}.wb:nth-child(4){height:16px;animation-delay:.3s;}
+  .wb:nth-child(5){height:8px;animation-delay:.4s;}.wb:nth-child(6){height:20px;animation-delay:.15s;}
+  .wb:nth-child(7){height:12px;animation-delay:.25s;}
+  @keyframes widle{0%,100%{opacity:.3;transform:scaleY(.6);}50%{opacity:1;transform:scaleY(1);}}
+  .vlabel{font-size:11px;color:var(--gray);}
+
+  /* Actions */
+  .actions{display:none;gap:8px;margin:10px 20px 0;}
+  .actions.show{display:flex;}
+  .btn-r{flex:1;padding:11px 6px;border-radius:14px;border:none;cursor:pointer;
+    background:rgba(255,107,53,.15);border:1px solid rgba(255,107,53,.35);
+    color:var(--orange);font-family:'Sora',sans-serif;font-size:11px;font-weight:600;
+    transition:all .2s;display:flex;align-items:center;justify-content:center;gap:4px;}
+  .btn-r:hover{background:rgba(255,107,53,.28);}
+  .btn-g{flex:1;padding:11px 6px;border-radius:14px;border:none;cursor:pointer;
+    background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3);
+    color:#22C55E;font-family:'Sora',sans-serif;font-size:11px;font-weight:600;
+    transition:all .2s;display:flex;align-items:center;justify-content:center;gap:4px;}
+  .btn-g:hover{background:rgba(34,197,94,.22);}
+  .btn-n{flex:1;padding:11px 6px;border-radius:14px;border:none;cursor:pointer;
+    background:rgba(26,115,232,.15);border:1px solid rgba(26,115,232,.35);
+    color:var(--blue);font-family:'Sora',sans-serif;font-size:11px;font-weight:600;
+    transition:all .2s;display:flex;align-items:center;justify-content:center;gap:4px;}
+  .btn-n:hover{background:rgba(26,115,232,.25);}
+
+  /* Chat */
+  .chat{flex:1;overflow-y:auto;padding:12px 20px;display:flex;flex-direction:column;gap:10px;
+    scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.1) transparent;}
+  .msg{max-width:85%;padding:10px 14px;border-radius:16px;font-size:13px;
+    line-height:1.5;animation:min .3s ease;}
+  @keyframes min{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+  .msg.user{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:4px;}
+  .msg.sys{align-self:flex-start;background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.08);color:var(--light);border-bottom-left-radius:4px;}
+  .msg.retry{align-self:flex-start;background:rgba(255,107,53,.12);
+    border:1px solid rgba(255,107,53,.25);color:#FFB899;border-bottom-left-radius:4px;font-size:12px;}
+  .msg.got-it{align-self:flex-end;background:rgba(34,197,94,.15);
+    border:1px solid rgba(34,197,94,.3);color:#86EFAC;border-bottom-right-radius:4px;font-size:12px;}
+  .thinking{display:none;align-self:flex-start;gap:5px;align-items:center;
+    padding:12px 16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);
+    border-radius:16px;border-bottom-left-radius:4px;}
+  .thinking.show{display:flex;}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--blue);
+    animation:bnc 1.2s ease-in-out infinite;}
+  .dot:nth-child(2){animation-delay:.2s;}.dot:nth-child(3){animation-delay:.4s;}
+  @keyframes bnc{0%,60%,100%{transform:translateY(0);opacity:.4;}30%{transform:translateY(-6px);opacity:1;}}
+
+  .pbar{height:2px;background:rgba(255,255,255,.05);overflow:hidden;display:none;}
+  .pbar.show{display:block;}
+  .pfill{height:100%;background:linear-gradient(90deg,var(--orange),var(--blue));
+    animation:pa 1.8s ease-in-out infinite;}
+  @keyframes pa{0%{width:0%;margin-left:0;}50%{width:60%;margin-left:20%;}100%{width:0%;margin-left:100%;}}
+
+  /* Suggestions */
+  .sug{padding:8px 20px 0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;}
+  .sug::-webkit-scrollbar{display:none;}
+  .chip{flex-shrink:0;padding:6px 12px;border-radius:20px;background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.6);
+    font-size:11px;font-family:'Sora',sans-serif;cursor:pointer;transition:all .2s;}
+  .chip:hover{background:rgba(255,107,53,.15);border-color:rgba(255,107,53,.4);color:var(--orange);}
+
+  /* Input */
+  .input-area{padding:12px 20px 16px;border-top:1px solid rgba(255,255,255,.07);
+    background:rgba(10,31,68,.95);backdrop-filter:blur(12px);position:sticky;bottom:0;}
+  .input-row{display:flex;align-items:flex-end;gap:10px;}
+  .ibox{flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
+    border-radius:16px;padding:12px 16px;color:#fff;font-family:'Sora',sans-serif;
+    font-size:13px;resize:none;outline:none;transition:border-color .2s;
+    max-height:120px;line-height:1.4;}
+  .ibox::placeholder{color:rgba(255,255,255,.25);}
+  .ibox:focus{border-color:rgba(26,115,232,.5);}
+  .sbtn{width:46px;height:46px;flex-shrink:0;border-radius:14px;border:none;cursor:pointer;
+    background:var(--orange);display:flex;align-items:center;justify-content:center;
+    font-size:18px;transition:all .2s;box-shadow:0 0 16px rgba(255,107,53,.4);}
+  .sbtn:hover{transform:scale(1.05);}
+  .sbtn:active{transform:scale(.97);}
+  .sbtn:disabled{opacity:.4;cursor:not-allowed;transform:none;}
+  .powered{text-align:center;padding:6px;font-size:10px;color:rgba(255,255,255,.15);}
+  .powered span{color:rgba(26,115,232,.5);}
+
+  /* Retry approach indicator */
+  .approach-tag{display:inline-block;background:rgba(255,107,53,.2);border:1px solid rgba(255,107,53,.4);
+    border-radius:20px;padding:2px 10px;font-size:10px;color:var(--orange);margin-bottom:6px;}
+</style>
+</head>
+<body>
+<div class="bg-dots"></div>
+<div class="bg-glow1"></div>
+<div class="bg-glow2"></div>
+
+<div class="streak-toast" id="streakToast">🔥 Streak!</div>
+<div class="badge-pop" id="badgePop">
+  <div class="badge-emoji" id="badgeEmoji">🏆</div>
+  <div class="badge-title" id="badgeTitle">Achievement!</div>
+  <div class="badge-sub" id="badgeSub">You earned a badge</div>
+</div>
+
+<div class="phone">
+  <div class="header">
+    <div class="logo-wrap">
+      <div class="logo-dot">✍️</div>
+      <div class="logo-text">Scrib<span>AI</span></div>
+    </div>
+    <div class="badge">AI Tutor</div>
+  </div>
+
+  <!-- Session Stats -->
+  <div class="stats-bar">
+    <div class="stat">
+      <div>
+        <div class="stat-val" id="statQuestions">0</div>
+        <div class="stat-lbl">❓ Questions</div>
+      </div>
+    </div>
+    <div class="stat">
+      <div>
+        <div class="stat-val" id="statStreak">0</div>
+        <div class="stat-lbl">🔥 Streak</div>
+      </div>
+    </div>
+    <div class="stat">
+      <div>
+        <div class="stat-val" id="statPoints">0</div>
+        <div class="stat-lbl">⭐ Points</div>
+      </div>
+    </div>
+    <div class="stat">
+      <div>
+        <div class="stat-val" id="statSubject">📐</div>
+        <div class="stat-lbl">Subject</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pbar" id="pbar"><div class="pfill"></div></div>
+
+  <div class="subjects">
+    <div class="sp active" onclick="setSub(this,'Mathematics','📐','Use numbered steps, equations, and real-world examples like money or sports. Show all working clearly.')">📐 Maths</div>
+    <div class="sp" onclick="setSub(this,'Science','🔬','Use cause-and-effect reasoning and everyday phenomena. Reference simple experiments.')">🔬 Science</div>
+    <div class="sp" onclick="setSub(this,'Biology','🧬','Use body, animal and plant examples. Use analogies: cells are like cities, DNA is a recipe.')">🧬 Biology</div>
+    <div class="sp" onclick="setSub(this,'Physics','⚡','Use motion, force and energy examples from daily life — cars, footballs, electricity.')">⚡ Physics</div>
+    <div class="sp" onclick="setSub(this,'Chemistry','🧪','Relate to cooking, water, air, and everyday materials. Connect atoms to real substances.')">🧪 Chemistry</div>
+    <div class="sp" onclick="setSub(this,'English','📖','Help with grammar, essays, comprehension. Correct gently with clear explanation.')">📖 English</div>
+    <div class="sp" onclick="setSub(this,'History','🏛️','Tell it as a story. Use dates as anchors but focus on WHY events happened.')">🏛️ History</div>
+    <div class="sp" onclick="setSub(this,'Geography','🌍','Connect landforms, climate, maps to how people live and work.')">🌍 Geography</div>
+    <div class="sp" onclick="setSub(this,'Economics','💰','Use local market examples: prices, supply, demand, trade. Keep practical.')">💰 Economics</div>
+    <div class="sp" onclick="setSub(this,'Computer Science','💻','Use algorithms, logic, flowcharts. Relate to apps students use every day.')">💻 Computers</div>
+  </div>
+
+  <div class="sub-context" id="subContext"></div>
+
+  <div class="board-wrap">
+    <div class="board-header">
+      <span class="board-title" id="boardTitle">✏️ ScribAI Blackboard</span>
+      <div class="board-controls">
+        <div class="bd"></div><div class="bd"></div><div class="bd"></div>
+      </div>
+    </div>
+    <div class="board-outer" id="boardOuter">
+      <div class="board-inner" id="boardInner">
+        <div class="board-empty" id="boardEmpty">
+          <div class="ei">📝</div>
+          <p>Ask a question to start learning</p>
+        </div>
+        <canvas id="drawCanvas"></canvas>
+        <div class="text-layer" id="textLayer">
+          <div id="boardText"><span id="caret"></span></div>
+        </div>
+      </div>
+      <div id="hand">✍️</div>
+    </div>
+  </div>
+
+  <div class="vbar" id="vbar">
+    <button class="vbtn" id="vbtn" onclick="toggleVoice()">🔊</button>
+    <div class="waves">
+      <div class="wb" id="w1"></div><div class="wb" id="w2"></div>
+      <div class="wb" id="w3"></div><div class="wb" id="w4"></div>
+      <div class="wb" id="w5"></div><div class="wb" id="w6"></div>
+      <div class="wb" id="w7"></div>
+    </div>
+    <span class="vlabel" id="vlabel">Speaking...</span>
+  </div>
+
+  <!-- THREE action buttons — always visible after answer -->
+  <div class="actions" id="actions">
+    <button class="btn-r" onclick="doRetry()">🔄 I don't understand</button>
+    <button class="btn-g" onclick="doGotIt()">✅ Got it!</button>
+    <button class="btn-n" onclick="doNext()">➡️ Next</button>
+  </div>
+
+  <div class="chat" id="chat">
+    <div class="msg sys">
+      👋 Hello! I am <strong>ScribAI</strong> — your AI tutor.<br><br>
+      Pick a <strong>subject</strong> above, then ask me anything!<br>
+      I'll <strong>write</strong>, <strong>draw</strong> and <strong>speak</strong> to explain. 🚀<br><br>
+      Not satisfied with an answer? Hit <strong>🔄 I don't understand</strong> and I'll explain it a completely different way!
+    </div>
+    <div class="thinking" id="thinking">
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+  </div>
+
+  <div class="sug" id="sugBar">
+    <div class="chip" onclick="chip(this)">Pythagoras theorem</div>
+    <div class="chip" onclick="chip(this)">Photosynthesis</div>
+    <div class="chip" onclick="chip(this)">Ohm's Law</div>
+    <div class="chip" onclick="chip(this)">Water cycle</div>
+    <div class="chip" onclick="chip(this)">DNA structure</div>
+    <div class="chip" onclick="chip(this)">What is a fraction?</div>
+    <div class="chip" onclick="chip(this)">How does gravity work?</div>
+  </div>
+
+  <div class="input-area">
+    <div class="input-row">
+      <textarea class="ibox" id="ibox" placeholder="Ask me anything... 📚"
+        rows="1" onkeydown="onKey(event)" oninput="resize(this)"></textarea>
+      <button class="sbtn" id="sbtn" onclick="send()">➤</button>
+    </div>
+  </div>
+  <div class="powered">Powered by <span>Claude AI</span> · ScribAI © 2025</div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════
+let subject = 'Mathematics';
+let subjectEmoji = '📐';
+let subjectStyle = 'Use numbered steps, equations, and real-world examples like money or sports.';
+let curQ = '', curA = '', retries = 0;
+let writing = false, speaking = false, utt = null;
+let history = []; // full conversation history for this subject session
+let previousApproaches = []; // track what was already tried for retry logic
+let voiceReady = false;
+
+// Gamification
+let sessionQuestions = 0, sessionStreak = 0, sessionPoints = 0;
+
+// All retry approaches — we cycle through these so each retry is genuinely different
+const RETRY_APPROACHES = [
+  { label: '🎯 Real-life analogy', instruction: 'Explain ONLY using a real-life story or analogy from everyday life (cooking, sports, money, transport). No formulas or technical words.' },
+  { label: '📊 Visual description', instruction: 'Describe it as if drawing a diagram step by step. Use arrows (→), boxes [ ], and spacing to show structure visually in text.' },
+  { label: '🔢 Worked example first', instruction: 'Start with a concrete worked example with numbers or a specific case FIRST, then explain the rule after.' },
+  { label: '❓ Question & answer', instruction: 'Teach it as a short Q&A conversation: ask simple questions and answer them yourself, building understanding step by step.' },
+  { label: '🧒 Explain to a 10-year-old', instruction: 'Explain this as if talking to a 10-year-old. Use the simplest possible words, a fun comparison, and one clear sentence summary at the end.' },
+  { label: '📖 Story format', instruction: 'Turn the explanation into a short story where characters discover or use this concept. Make it memorable and fun.' },
+];
+
+// Subject-specific chips
+const subjectSuggestions = {
+  'Mathematics':       ['Pythagoras theorem','What is a fraction?','Solve quadratic equations','Area and perimeter','BODMAS rule','Indices and powers'],
+  'Science':           ['Photosynthesis','Water cycle','Newton\'s laws','States of matter','Ecosystems','How magnets work'],
+  'Biology':           ['DNA structure','How does the heart work?','Cell division','Food chain','Human digestive system','Osmosis'],
+  'Physics':           ['Ohm\'s Law','How does gravity work?','What is velocity?','Waves and sound','Electromagnetic spectrum','Momentum'],
+  'Chemistry':         ['What is an atom?','Periodic table','Chemical bonding','Acids and bases','Electrolysis','Moles in chemistry'],
+  'English':           ['Parts of speech','How to write an essay','Metaphor vs simile','Active vs passive voice','How to write a summary','Punctuation rules'],
+  'History':           ['Causes of World War I','African independence movements','The French Revolution','Colonialism in Africa','Cold War','The slave trade'],
+  'Geography':         ['Water cycle','Types of climate','Plate tectonics','Population distribution','Economic development','Urbanisation'],
+  'Economics':         ['Supply and demand','What is inflation?','GDP explained','International trade','Market structures','Opportunity cost'],
+  'Computer Science':  ['What is an algorithm?','Binary numbers','How does the internet work?','Sorting algorithms','Variables and data types','Boolean logic'],
+};
+
+const badges = [
+  { threshold: 1,  emoji: '🌱', title: 'First Step!',   sub: 'Asked your first question',      type: 'q' },
+  { threshold: 5,  emoji: '📚', title: 'Curious Mind',  sub: '5 questions answered',            type: 'q' },
+  { threshold: 10, emoji: '🔥', title: 'On Fire!',      sub: '10 questions this session',       type: 'q' },
+  { threshold: 20, emoji: '🏆', title: 'Scholar!',      sub: '20 questions — incredible!',      type: 'q' },
+  { threshold: 3,  emoji: '⚡', title: 'Quick Learner', sub: '3 "Got it!" in a row!',           type: 's' },
+];
+
+// ════════════════════════════════════════════════
+// AUDIO UNLOCK (iOS / Android)
+// ════════════════════════════════════════════════
+function unlockAudio(){
+  if(voiceReady) return; voiceReady = true;
+  if(window.speechSynthesis){
+    const u = new SpeechSynthesisUtterance(''); u.volume = 0;
+    window.speechSynthesis.speak(u);
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.onvoiceschanged = ()=> window.speechSynthesis.getVoices();
+  }
+}
+document.addEventListener('touchstart', unlockAudio, {once:true});
+document.addEventListener('click', unlockAudio, {once:true});
+
+// ════════════════════════════════════════════════
+// SUBJECT SWITCHING
+// ════════════════════════════════════════════════
+function setSub(el, name, emoji, style){
+  document.querySelectorAll('.sp').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  subject = name; subjectEmoji = emoji; subjectStyle = style;
+  document.getElementById('statSubject').textContent = emoji;
+
+  const banner = document.getElementById('subContext');
+  banner.textContent = `${emoji} Switched to ${name} — explanations now tailored for this subject!`;
+  banner.classList.add('show');
+  setTimeout(()=> banner.classList.remove('show'), 3000);
+
+  updateSuggestions(name);
+  history = []; // fresh context per subject
+  previousApproaches = [];
+  retries = 0;
+  addMsg(`Switched to <strong>${emoji} ${name}</strong>. Ask me anything! 🎓`, 'sys');
+}
+
+function updateSuggestions(name){
+  const bar = document.getElementById('sugBar');
+  const chips = subjectSuggestions[name] || subjectSuggestions['Mathematics'];
+  bar.innerHTML = chips.map(c => `<div class="chip" onclick="chip(this)">${c}</div>`).join('');
+}
+
+// ════════════════════════════════════════════════
+// INPUT HELPERS
+// ════════════════════════════════════════════════
+function chip(el){ unlockAudio(); document.getElementById('ibox').value = el.textContent; resize(document.getElementById('ibox')); send(); }
+function resize(el){ el.style.height='auto'; el.style.height = Math.min(el.scrollHeight,120)+'px'; }
+function onKey(e){ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault(); send();} }
+
+// ════════════════════════════════════════════════
+// GAMIFICATION
+// ════════════════════════════════════════════════
+function incrementQuestions(){
+  sessionQuestions++;
+  sessionPoints += 10;
+  document.getElementById('statQuestions').textContent = sessionQuestions;
+  document.getElementById('statPoints').textContent = sessionPoints;
+  checkBadge('q', sessionQuestions);
+}
+function incrementStreak(){
+  sessionStreak++;
+  sessionPoints += 5;
+  document.getElementById('statStreak').textContent = sessionStreak;
+  document.getElementById('statPoints').textContent = sessionPoints;
+  if(sessionStreak >= 2){
+    const t = document.getElementById('streakToast');
+    t.textContent = `🔥 ${sessionStreak} in a row! Amazing!`;
+    t.classList.add('show');
+    setTimeout(()=> t.classList.remove('show'), 2500);
+  }
+  checkBadge('s', sessionStreak);
+}
+function resetStreak(){
+  sessionStreak = 0;
+  document.getElementById('statStreak').textContent = 0;
+}
+function checkBadge(type, val){
+  badges.forEach(b =>{ if(b.type===type && val===b.threshold) showBadge(b); });
+}
+function showBadge(b){
+  document.getElementById('badgeEmoji').textContent = b.emoji;
+  document.getElementById('badgeTitle').textContent = b.title;
+  document.getElementById('badgeSub').textContent = b.sub;
+  const pop = document.getElementById('badgePop');
+  pop.classList.add('show');
+  setTimeout(()=> pop.classList.remove('show'), 3000);
+}
+
+// ════════════════════════════════════════════════
+// SEND / RETRY / GOT IT / NEXT
+// ════════════════════════════════════════════════
+async function send(){
+  unlockAudio();
+  const ib = document.getElementById('ibox');
+  const q = ib.value.trim();
+  if(!q || writing) return;
+  curQ = q; retries = 0; previousApproaches = [];
+  ib.value=''; resize(ib);
+  addMsg(q, 'user');
+  incrementQuestions();
+  await explain(q, false, null);
+}
+
+async function doRetry(){
+  if(writing) return;
+  retries++;
+  resetStreak();
+
+  // Pick an approach not yet used
+  const available = RETRY_APPROACHES.filter((_,i) => !previousApproaches.includes(i));
+  const idx = available.length > 0
+    ? RETRY_APPROACHES.indexOf(available[Math.floor(Math.random()*available.length)])
+    : retries % RETRY_APPROACHES.length;
+  previousApproaches.push(idx);
+  const approach = RETRY_APPROACHES[idx];
+
+  addMsg(`<div class="approach-tag">${approach.label}</div><br>Let me try a completely different approach!`, 'retry');
+  await explain(curQ, true, approach);
+}
+
+function doGotIt(){
+  addMsg('✅ Got it — great work! 🎉', 'got-it');
+  incrementStreak();
+  hideActions();
+}
+
+function doNext(){
+  document.getElementById('ibox').focus();
+  hideActions();
+}
+
+// ════════════════════════════════════════════════
+// CORE AI CALL — uses built-in Anthropic fetch
+// ════════════════════════════════════════════════
+async function explain(q, isRetry, approach){
+  writing = true; setLoading(true); hideActions(); stopVoice();
+
+  // Build system prompt — changes based on subject AND approach
+  const baseSystem = `You are ScribAI — a warm, patient, encouraging AI tutor for students.
+Current subject: ${subject} ${subjectEmoji}.
+Default teaching style for this subject: ${subjectStyle}
+Max 120 words. No markdown (no **, no #). Plain readable sentences. Numbered steps where helpful. End with one short encouraging sentence.`;
+
+  const retrySystem = isRetry && approach ? `${baseSystem}
+
+CRITICAL — The student said they do NOT understand the previous explanation.
+You MUST now use this COMPLETELY DIFFERENT teaching approach: ${approach.instruction}
+Do NOT repeat anything said before. Use zero overlap with previous explanations. Be creative.` : baseSystem;
+
+  // Build messages — include history so Claude knows what was already said
+  const msgs = [...history];
+  if(isRetry){
+    msgs.push({ role:'user', content:`I still don't understand "${q}". Use the approach: ${approach.instruction}. Retry #${retries}. Do NOT repeat anything from your previous explanation.` });
+  } else {
+    msgs.push({ role:'user', content:`Teach me about: ${q}` });
+  }
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: retrySystem,
+        messages: msgs
+      })
+    });
+
+    if(!response.ok){
+      const err = await response.json().catch(()=>({}));
+      throw new Error(err.error?.message || `HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    const answer = data.content?.[0]?.text || 'Sorry, no answer received. Please try again.';
+    curA = answer;
+
+    // Only add the first (non-retry) exchange to history to keep context clean
+    if(!isRetry){
+      history.push({ role:'user', content:`Teach me about: ${q}` });
+      history.push({ role:'assistant', content: answer });
+    }
+
+    setLoading(false);
+
+    // Update board title
+    document.getElementById('boardTitle').textContent =
+      `${subjectEmoji} ${q.length > 30 ? q.substring(0,28)+'…' : q}`;
+
+    // Speak and draw simultaneously
+    speakText(answer);
+    const visual = detectVisual(q);
+    if     (visual==='pythagoras')    await drawPythagoras();
+    else if(visual==='photosynthesis')await drawPhotosynthesis();
+    else if(visual==='ohm')           await drawOhm();
+    else if(visual==='watercycle')    await drawWaterCycle();
+    else if(visual==='dna')           await drawDNA();
+    else if(visual==='foodchain')     await drawFoodChain();
+    else if(visual==='cell')          await drawCell();
+    else if(visual==='fraction')      await drawFraction();
+    else                              await animateBoard(answer);
+
+    showActions();
+    document.getElementById('vbar').classList.add('show');
+
+  } catch(e){
+    setLoading(false);
+    console.error('ScribAI error:', e);
+    addMsg(`⚠️ Could not reach Claude AI.<br><small>Error: ${e.message}</small><br><br>This app needs to run inside Claude.ai as an artifact to access the AI. If you're testing locally, the API call will be blocked by CORS.`, 'sys');
+    writing = false;
+  }
+}
+
+// ════════════════════════════════════════════════
+// VISUAL DETECTION
+// ════════════════════════════════════════════════
+function detectVisual(q){
+  const l = q.toLowerCase();
+  if(l.includes('pythag') || l.includes('a²+b²')) return 'pythagoras';
+  if(l.includes('photosynthes')) return 'photosynthesis';
+  if(l.includes('ohm') || l.includes('v=ir') || (l.includes('voltage')&&l.includes('current'))) return 'ohm';
+  if(l.includes('water cycle') || (l.includes('evaporation')&&l.includes('precipitation'))) return 'watercycle';
+  if(l.includes('dna') || l.includes('double helix')) return 'dna';
+  if(l.includes('food chain') || l.includes('food web')) return 'foodchain';
+  if(l.includes('cell') && (l.includes('plant')||l.includes('animal')||l.includes('structure'))) return 'cell';
+  if(l.includes('fraction') || l.includes('numerator') || l.includes('denominator')) return 'fraction';
+  return 'text';
+}
+
+// ════════════════════════════════════════════════
+// CANVAS HELPERS
+// ════════════════════════════════════════════════
+function setupCanvas(){
+  const outer=document.getElementById('boardOuter');
+  const inner=document.getElementById('boardInner');
+  const canvas=document.getElementById('drawCanvas');
+  const tl=document.getElementById('textLayer');
+  const be=document.getElementById('boardEmpty');
+  const hand=document.getElementById('hand');
+  be.style.display='none'; tl.classList.remove('show');
+  canvas.classList.add('show'); hand.classList.add('show');
+  const W=outer.offsetWidth, H=outer.offsetHeight;
+  canvas.width=W; canvas.height=H; canvas.style.height=H+'px';
+  const ctx=canvas.getContext('2d'); ctx.clearRect(0,0,W,H);
+  return {ctx,W,H,hand,outer};
+}
+function moveHand(hand,outer,x,y){
+  hand.style.left=Math.max(0,Math.min(x-8,outer.offsetWidth-30))+'px';
+  hand.style.top=Math.max(0,Math.min(y-24,outer.offsetHeight-30))+'px';
+}
+async function drawLine(ctx,hand,outer,x1,y1,x2,y2,color,lw,steps,delay){
+  ctx.strokeStyle=color; ctx.lineWidth=lw; ctx.lineCap='round';
+  for(let i=1;i<=steps;i++){
+    const t=i/steps;
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x1+(x2-x1)*t,y1+(y2-y1)*t); ctx.stroke();
+    moveHand(hand,outer,x1+(x2-x1)*t,y1+(y2-y1)*t);
+    await sleep(delay);
+  }
+}
+async function canvasWriteText(ctx,hand,outer,text,x,y,color,size,charDelay){
+  ctx.fillStyle=color; ctx.font=`bold ${size}px 'Space Mono',monospace`;
+  let d='';
+  for(let i=0;i<text.length;i++){
+    d+=text[i];
+    ctx.clearRect(x-2,y-size-2,ctx.measureText(text).width+20,size+10);
+    ctx.fillStyle=color; ctx.font=`bold ${size}px 'Space Mono',monospace`;
+    ctx.fillText(d,x,y);
+    moveHand(hand,outer,x+ctx.measureText(d).width,y-4);
+    await sleep(charDelay);
+  }
+}
+
+// ════════════════════════════════════════════════
+// DRAWINGS (1–8)
+// ════════════════════════════════════════════════
+async function drawPythagoras(){
+  const {ctx,W,H,hand,outer}=setupCanvas();
+  const m=36,tW=W*0.5,tH=H*0.5;
+  const A={x:m,y:H-m},B={x:m+tW,y:H-m},C={x:m,y:H-m-tH};
+  const sq=12;
+  ctx.strokeStyle='rgba(255,255,255,0.5)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(A.x+sq,A.y); ctx.lineTo(A.x+sq,A.y-sq); ctx.lineTo(A.x,A.y-sq); ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,0.4)'; ctx.font='10px Sora'; ctx.fillText('90°',A.x+14,A.y-14);
+  moveHand(hand,outer,A.x+sq,A.y-sq); await sleep(300);
+  await drawLine(ctx,hand,outer,A.x,A.y,C.x,C.y,'#4FC3F7',2.5,38,16);
+  await canvasWriteText(ctx,hand,outer,'a',A.x-20,A.y-tH/2+6,'#4FC3F7',15,50);
+  await drawLine(ctx,hand,outer,A.x,A.y,B.x,B.y,'#81C784',2.5,38,16);
+  await canvasWriteText(ctx,hand,outer,'b',A.x+tW/2-6,A.y+20,'#81C784',15,50);
+  ctx.shadowColor='#FF6B35'; ctx.shadowBlur=10;
+  await drawLine(ctx,hand,outer,B.x,B.y,C.x,C.y,'#FF6B35',3,50,18);
+  ctx.shadowBlur=0;
+  await canvasWriteText(ctx,hand,outer,'c',(B.x+C.x)/2+10,(B.y+C.y)/2,'#FF6B35',16,50);
+  const fx=W*0.53,fy=H*0.06,fw=W*0.44,fh=H*0.38;
+  ctx.fillStyle='rgba(26,115,232,0.15)'; ctx.strokeStyle='rgba(26,115,232,0.6)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.roundRect(fx,fy,fw,fh,10); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#90CAF9'; ctx.font='bold 10px Sora'; ctx.fillText('THEOREM',fx+fw/2-26,fy+16); await sleep(150);
+  const formula='a²+b²=c²', fSize=20;
+  ctx.font=`bold ${fSize}px 'Space Mono',monospace`;
+  const fW2=ctx.measureText(formula).width, fTX=fx+(fw-fW2)/2, fTY=fy+fh*0.55;
+  const cols={'a':'#4FC3F7','²':'rgba(79,195,247,0.8)','+':'#fff','b':'#81C784','=':'#fff','c':'#FF6B35'};
+  let fd='';
+  for(let i=0;i<formula.length;i++){
+    fd+=formula[i]; let dx=fTX;
+    ctx.clearRect(fTX-4,fTY-fSize-4,fW2+16,fSize+10);
+    for(let j=0;j<fd.length;j++){
+      ctx.fillStyle=cols[formula[j]]||'#fff'; ctx.font=`bold ${fSize}px 'Space Mono',monospace`;
+      ctx.fillText(formula[j],dx,fTY); dx+=ctx.measureText(formula[j]).width;
+    }
+    moveHand(hand,outer,dx,fTY-4); await sleep(110);
+  }
+  ctx.fillStyle='rgba(255,255,255,0.5)'; ctx.font='bold 10px Space Mono';
+  const eg='e.g. 3²+4²=5²'; ctx.fillText(eg,fx+(fw-ctx.measureText(eg).width)/2,fy+fh*0.82);
+  hand.classList.remove('show'); writing=false;
+}
+
+async function drawPhotosynthesis(){
+  const {ctx,W,H,hand,outer}=setupCanvas();
+  ctx.fillStyle='rgba(255,193,7,0.9)'; ctx.beginPath(); ctx.arc(W*0.12,H*0.14,22,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#FFF9C4'; ctx.font='18px Sora'; ctx.fillText('☀️',W*0.06,H*0.2);
+  moveHand(hand,outer,W*0.22,H*0.14); await sleep(300);
+  ctx.setLineDash([4,4]);
+  await drawLine(ctx,hand,outer,W*0.18,H*0.2,W*0.32,H*0.38,'rgba(255,193,7,0.7)',2,20,20);
+  ctx.setLineDash([]); ctx.fillStyle='rgba(255,193,7,0.8)'; ctx.font='9px Sora'; ctx.fillText('Light',W*0.18,H*0.3);
+  ctx.fillStyle='rgba(76,175,80,0.25)'; ctx.strokeStyle='#4CAF50'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.ellipse(W*0.5,H*0.45,W*0.28,H*0.2,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  moveHand(hand,outer,W*0.5,H*0.45); await sleep(400);
+  ctx.fillStyle='#81C784'; ctx.font='bold 13px Sora'; ctx.fillText('🌿 LEAF',W*0.39,H*0.47); await sleep(200);
+  await drawLine(ctx,hand,outer,W*0.05,H*0.45,W*0.22,H*0.45,'#90CAF9',2,20,18);
+  ctx.fillStyle='#90CAF9'; ctx.font='bold 10px Space Mono'; ctx.fillText('CO₂',W*0.01,H*0.43); await sleep(150);
+  await drawLine(ctx,hand,outer,W*0.48,H*0.85,W*0.46,H*0.65,'#4FC3F7',2,20,18);
+  ctx.fillStyle='#4FC3F7'; ctx.font='bold 10px Space Mono'; ctx.fillText('H₂O',W*0.43,H*0.9);
+  ctx.strokeStyle='#8D6E63'; ctx.lineWidth=1.5;
+  for(let i=0;i<3;i++){ ctx.beginPath(); ctx.moveTo(W*0.45+i*W*0.04,H*0.85); ctx.lineTo(W*0.42+i*W*0.05,H*0.96); ctx.stroke(); }
+  await sleep(200);
+  await drawLine(ctx,hand,outer,W*0.78,H*0.45,W*0.96,H*0.35,'#A5D6A7',2,20,18);
+  ctx.fillStyle='#A5D6A7'; ctx.font='bold 10px Space Mono'; ctx.fillText('O₂',W*0.88,H*0.3); await sleep(150);
+  await drawLine(ctx,hand,outer,W*0.65,H*0.55,W*0.8,H*0.65,'#FFD54F',2,15,18);
+  ctx.fillStyle='#FFD54F'; ctx.font='bold 9px Space Mono'; ctx.fillText('Glucose',W*0.72,H*0.72); await sleep(200);
+  const fx=W*0.06,fy=H*0.74,fw=W*0.88,fh=H*0.22;
+  ctx.fillStyle='rgba(26,115,232,0.12)'; ctx.strokeStyle='rgba(26,115,232,0.5)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.roundRect(fx,fy,fw,fh,8); ctx.fill(); ctx.stroke();
+  await canvasWriteText(ctx,hand,outer,'6CO₂+6H₂O+Light→C₆H₁₂O₆+6O₂',fx+6,fy+fh*0.6,'#E8F4FF',10,30);
+  hand.classList.remove('show'); writing=false;
+}
+
+async function drawOhm(){
+  const {ctx,W,H,hand,outer}=setupCanvas();
+  ctx.fillStyle='#FF6B35'; ctx.font='bold 16px Space Mono'; ctx.fillText("OHM'S LAW",W/2-52,H*0.1); await sleep(200);
+  const cx=W/2,cy=H*0.42,tr=H*0.27;
+  ctx.strokeStyle='rgba(26,115,232,0.5)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(cx,cy,tr,0,Math.PI*2); ctx.stroke();
+  moveHand(hand,outer,cx+tr,cy); await sleep(300);
+  await drawLine(ctx,hand,outer,cx-tr,cy,cx+tr,cy,'rgba(255,255,255,0.4)',1.5,30,12);
+  await drawLine(ctx,hand,outer,cx,cy,cx,cy+tr,'rgba(255,255,255,0.4)',1.5,20,12);
+  ctx.fillStyle='#FFD54F'; ctx.font='bold 22px Space Mono'; ctx.fillText('V',cx-8,cy-tr*0.35); moveHand(hand,outer,cx,cy-tr*0.35); await sleep(200);
+  ctx.fillStyle='#4FC3F7'; ctx.font='bold 20px Space Mono'; ctx.fillText('I',cx-tr*0.45,cy+tr*0.5); moveHand(hand,outer,cx-tr*0.4,cy+tr*0.5); await sleep(200);
+  ctx.fillStyle='#FF6B35'; ctx.font='bold 20px Space Mono'; ctx.fillText('R',cx+tr*0.25,cy+tr*0.5); moveHand(hand,outer,cx+tr*0.35,cy+tr*0.5); await sleep(200);
+  ctx.fillStyle='rgba(255,255,255,0.5)'; ctx.font='9px Sora';
+  ctx.fillText('Voltage',cx-20,cy-tr*0.12); ctx.fillText('Current',cx-tr*0.6,cy+tr*0.7); ctx.fillText('Resistance',cx+tr*0.08,cy+tr*0.7);
+  const fY=H*0.78, fw2=(W-60)/3;
+  const fms=[{f:'V = I × R',color:'#FFD54F'},{f:'I = V ÷ R',color:'#4FC3F7'},{f:'R = V ÷ I',color:'#FF6B35'}];
+  for(let i=0;i<fms.length;i++){
+    const fx=30+i*(fw2+10);
+    ctx.fillStyle='rgba(255,255,255,0.06)'; ctx.strokeStyle=fms[i].color+'88'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.roundRect(fx,fY,fw2,H*0.18,6); ctx.fill(); ctx.stroke();
+    await canvasWriteText(ctx,hand,outer,fms[i].f,fx+6,fY+H*0.12,fms[i].color,11,60); await sleep(100);
+  }
+  hand.classList.remove('show'); writing=false;
+}
+
+async function drawWaterCycle(){
+  const {ctx,W,H,hand,outer}=setupCanvas();
+  ctx.fillStyle='rgba(26,115,232,0.08)'; ctx.fillRect(0,0,W,H*0.65);
+  ctx.fillStyle='rgba(76,175,80,0.15)'; ctx.fillRect(0,H*0.75,W,H*0.25);
+  await drawLine(ctx,hand,outer,0,H*0.75,W,H*0.75,'#4CAF50',2,30,8);
+  ctx.fillStyle='rgba(255,193,7,0.9)'; ctx.beginPath(); ctx.arc(W*0.86,H*0.1,18,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#FFF9C4'; ctx.font='16px Sora'; ctx.fillText('☀️',W*0.81,H*0.16); await sleep(200);
+  ctx.fillStyle='rgba(26,115,232,0.3)'; ctx.strokeStyle='#1A73E8'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.ellipse(W*0.2,H*0.8,W*0.18,H*0.06,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#90CAF9'; ctx.font='bold 9px Sora'; ctx.fillText('Ocean/Lake',W*0.08,H*0.88); await sleep(200);
+  ctx.setLineDash([3,3]);
+  for(let i=0;i<3;i++) await drawLine(ctx,hand,outer,W*(0.13+i*0.06),H*0.74,W*(0.16+i*0.04),H*0.5,'rgba(100,181,246,0.7)',1.5,15,12);
+  ctx.setLineDash([]); ctx.fillStyle='#90CAF9'; ctx.font='bold 10px Sora'; ctx.fillText('Evaporation',W*0.04,H*0.46); await sleep(200);
+  ctx.fillStyle='rgba(255,255,255,0.15)'; ctx.strokeStyle='rgba(255,255,255,0.5)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(W*0.55,H*0.25,25,0,Math.PI*2); ctx.arc(W*0.45,H*0.28,20,0,Math.PI*2); ctx.arc(W*0.65,H*0.28,18,0,Math.PI*2);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle='white'; ctx.font='bold 10px Sora'; ctx.fillText('☁️ Cloud',W*0.4,H*0.37); await sleep(300);
+  ctx.fillStyle='#B3E5FC'; ctx.font='bold 10px Sora'; ctx.fillText('Condensation',W*0.35,H*0.2);
+  for(let i=0;i<4;i++) await drawLine(ctx,hand,outer,W*(0.43+i*0.06),H*0.38,W*(0.41+i*0.06),H*0.65,'#4FC3F7',2,15,14);
+  ctx.fillStyle='#4FC3F7'; ctx.font='bold 10px Sora'; ctx.fillText('Precipitation',W*0.56,H*0.56); await sleep(200);
+  ctx.setLineDash([4,3]);
+  await drawLine(ctx,hand,outer,W*0.62,H*0.75,W*0.38,H*0.8,'#81C784',2,25,14);
+  ctx.setLineDash([]); ctx.fillStyle='#81C784'; ctx.font='bold 9px Sora'; ctx.fillText('Run-off',W*0.44,H*0.73);
+  hand.classList.remove('show'); writing=false;
+}
+
+async function drawDNA(){
+  const {ctx,W,H,hand,outer}=setupCanvas();
+  ctx.fillStyle='#E8F4FF'; ctx.font='bold 14px Space Mono'; ctx.fillText('DNA Double Helix',W/2-68,H*0.07);
+  const cx=W/2,amplitude=W*0.22,yStep=H/9;
+  const bases=[['A','T'],['T','A'],['G','C'],['C','G'],['A','T'],['G','C'],['T','A'],['C','G']];
+  const bColors={'A':'#FF6B35','T':'#4FC3F7','G':'#81C784','C':'#FFD54F'};
+  for(let i=0;i<bases.length;i++){
+    const y=H*0.12+i*yStep,offset=Math.sin(i*0.8)*amplitude;
+    const lx=cx-amplitude+offset*0.6,rx=cx+amplitude-offset*0.6;
+    ctx.setLineDash([2,3]); ctx.strokeStyle='rgba(255,255,255,0.15)'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(lx,y); ctx.lineTo(rx,y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=bColors[bases[i][0]]; ctx.beginPath(); ctx.arc(lx,y,7,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#000'; ctx.font='bold 8px Space Mono'; ctx.fillText(bases[i][0],lx-3,y+3); moveHand(hand,outer,lx,y); await sleep(80);
+    ctx.fillStyle=bColors[bases[i][1]]; ctx.beginPath(); ctx.arc(rx,y,7,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#000'; ctx.font='bold 8px Space Mono'; ctx.fillText(bases[i][1],rx-3,y+3); moveHand(hand,outer,rx,y); await sleep(80);
+  }
+  ctx.strokeStyle='rgba(26,115,232,0.6)'; ctx.lineWidth=2; ctx.beginPath();
+  for(let i=0;i<bases.length;i++){ const y=H*0.12+i*yStep,offset=Math.sin(i*0.8)*amplitude,lx=cx-amplitude+offset*0.6; i===0?ctx.moveTo(lx,y):ctx.lineTo(lx,y); } ctx.stroke();
+  ctx.strokeStyle='rgba(255,107,53,0.6)'; ctx.lineWidth=2; ctx.beginPath();
+  for(let i=0;i<bases.length;i++){ const y=H*0.12+i*yStep,offset=Math.sin(i*0.8)*amplitude,rx=cx+amplitude-offset*0.6; i===0?ctx.moveTo(rx,y):ctx.lineTo(rx,y); } ctx.stroke();
+  const pairs=[['A-T','#FF6B35'],['G-C','#81C784'],['T-A','#4FC3F7'],['C-G','#FFD54F']];
+  pairs.forEach((p,i)=>{ ctx.fillStyle=p[1]; ctx.beginPath(); ctx.arc(W*0.04,H*0.78+i*H*0.06,5,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.font='9px Sora'; ctx.fillText(p[0],W*0.09,H*0.782+i*H*0.06); });
+  hand.classList.remove('show'); writing=false;
+}
+
+async function drawFoodChain(){
+  const {ctx,W,H,hand,outer}=setupCanvas();
+  const items=[
+    {emoji:'🌱',label:'Producer',sub:'(Plants)',color:'#81C784',y:H*0.15},
+    {emoji:'🐛',label:'Primary',sub:'Consumer',color:'#4FC3F7',y:H*0.36},
+    {emoji:'🐸',label:'Secondary',sub:'Consumer',color:'#FFD54F',y:H*0.57},
+    {emoji:'🦅',label:'Tertiary',sub:'Consumer',color:'#FF6B35',y:H*0.78},
+  ];
+  for(let i=0;i<items.length;i++){
+    const it=items[i],x=W/2;
+    ctx.fillStyle=it.color+'33'; ctx.strokeStyle=it.color; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(x,it.y,28,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.font='22px Sora'; ctx.fillText(it.emoji,x-11,it.y+8); moveHand(hand,outer,x+28,it.y); await sleep(250);
+    ctx.fillStyle=it.color; ctx.font='bold 11px Sora'; ctx.fillText(it.label,x-25,it.y+42);
+    ctx.fillStyle='rgba(255,255,255,0.5)'; ctx.font='9px Sora'; ctx.fillText(it.sub,x-20,it.y+54);
+    if(i<items.length-1){
+      const nextY=items[i+1].y;
+      await drawLine(ctx,hand,outer,x,it.y+30,x,nextY-30,it.color,2,15,18);
+      ctx.fillStyle=it.color; ctx.beginPath(); ctx.moveTo(x-6,nextY-32); ctx.lineTo(x+6,nextY-32); ctx.lineTo(x,nextY-24); ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,0.4)'; ctx.font='9px Sora'; ctx.fillText('eats',x+8,it.y+(nextY-it.y)/2+4);
+    }
+    await sleep(100);
+  }
+  ctx.fillStyle='rgba(255,193,7,0.7)'; ctx.font='bold 10px Sora'; ctx.fillText('Energy flows upward ⚡',W*0.02,H*0.95);
+  hand.classList.remove('show'); writing=false;
+}
+
+async function drawCell(){
+  const {ctx,W,H,hand,outer}=setupCanvas();
+  ctx.fillStyle='#E8F4FF'; ctx.font='bold 13px Space Mono'; ctx.fillText('PLANT CELL',W/2-44,H*0.07);
+  const cx=W/2,cy=H*0.5,rX=W*0.42,rY=H*0.38;
+  ctx.strokeStyle='#8D6E63'; ctx.lineWidth=4; ctx.fillStyle='rgba(129,199,132,0.08)';
+  ctx.beginPath(); ctx.ellipse(cx,cy,rX,rY,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  moveHand(hand,outer,cx+rX,cy); await sleep(300);
+  ctx.fillStyle='#8D6E63'; ctx.font='bold 9px Sora'; ctx.fillText('Cell Wall',cx+rX*0.55,cy-rY*0.75);
+  ctx.strokeStyle='#4CAF50'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(cx,cy,rX*0.92,rY*0.9,0,0,Math.PI*2); ctx.stroke();
+  ctx.fillStyle='#4CAF50'; ctx.font='9px Sora'; ctx.fillText('Membrane',cx-W*0.4,cy+rY*0.4); await sleep(200);
+  ctx.fillStyle='rgba(26,115,232,0.2)'; ctx.strokeStyle='#1A73E8'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.ellipse(cx-W*0.08,cy,W*0.12,H*0.1,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#90CAF9'; ctx.font='bold 10px Sora'; ctx.fillText('Nucleus',cx-W*0.14,cy+4); moveHand(hand,outer,cx,cy); await sleep(300);
+  ctx.fillStyle='rgba(76,175,80,0.3)'; ctx.strokeStyle='#4CAF50'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.ellipse(cx+W*0.17,cy-H*0.1,W*0.1,H*0.06,0.4,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#81C784'; ctx.font='bold 8px Sora'; ctx.fillText('Chloroplast',cx+W*0.08,cy-H*0.16); await sleep(200);
+  ctx.fillStyle='rgba(79,195,247,0.15)'; ctx.strokeStyle='#4FC3F7'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.ellipse(cx+W*0.05,cy+H*0.12,W*0.14,H*0.1,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#4FC3F7'; ctx.font='bold 8px Sora'; ctx.fillText('Vacuole',cx+W*0.01,cy+H*0.14); await sleep(200);
+  ctx.fillStyle='rgba(255,107,53,0.2)'; ctx.strokeStyle='#FF6B35'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.ellipse(cx-W*0.2,cy-H*0.14,W*0.08,H*0.05,-0.3,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#FF6B35'; ctx.font='bold 8px Sora'; ctx.fillText('Mitochondria',cx-W*0.38,cy-H*0.12);
+  moveHand(hand,outer,cx-W*0.2,cy-H*0.14); await sleep(200);
+  hand.classList.remove('show'); writing=false;
+}
+
+async function drawFraction(){
+  const {ctx,W,H,hand,outer}=setupCanvas();
+  ctx.fillStyle='#E8F4FF'; ctx.font='bold 14px Space Mono'; ctx.fillText('FRACTIONS',W/2-48,H*0.08);
+  const px=W*0.3,py=H*0.4,pr=H*0.26;
+  const slices=4, colors=['#FF6B35','#4FC3F7','#81C784','rgba(255,255,255,0.08)'];
+  for(let i=0;i<slices;i++){
+    const start=i*(2*Math.PI/slices)-Math.PI/2,end=start+(2*Math.PI/slices);
+    ctx.fillStyle=colors[i]; ctx.beginPath(); ctx.moveTo(px,py); ctx.arc(px,py,pr,start,end); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='#0D1B2A'; ctx.lineWidth=2; ctx.stroke();
+    moveHand(hand,outer,px+Math.cos(start+Math.PI/slices)*pr*0.6,py+Math.sin(start+Math.PI/slices)*pr*0.6); await sleep(200);
+  }
+  ctx.fillStyle='rgba(255,255,255,0.4)'; ctx.font='bold 10px Sora'; ctx.fillText('3 shaded parts',px-44,py+pr+18);
+  const fx=W*0.64,fy=H*0.25;
+  await canvasWriteText(ctx,hand,outer,'3',fx,fy+H*0.08,'#FF6B35',40,100); await sleep(100);
+  await drawLine(ctx,hand,outer,fx-8,fy+H*0.14,fx+42,fy+H*0.14,'#fff',3,20,15); await sleep(100);
+  await canvasWriteText(ctx,hand,outer,'4',fx+6,fy+H*0.24,'#4FC3F7',40,100); await sleep(200);
+  ctx.fillStyle='#FF6B35'; ctx.font='bold 10px Sora'; ctx.fillText('← Numerator',fx+55,fy+H*0.09);
+  ctx.fillStyle='rgba(255,255,255,0.5)'; ctx.font='9px Sora'; ctx.fillText('← Fraction line',fx+55,fy+H*0.16);
+  ctx.fillStyle='#4FC3F7'; ctx.font='bold 10px Sora'; ctx.fillText('← Denominator',fx+55,fy+H*0.26);
+  const eY=H*0.7;
+  ctx.fillStyle='rgba(255,255,255,0.12)'; ctx.strokeStyle='rgba(255,255,255,0.2)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.roundRect(W*0.04,eY,W*0.92,H*0.26,8); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#FFD54F'; ctx.font='bold 10px Space Mono'; ctx.fillText('3/4 = 6/8 = 9/12 = 75%',W*0.1,eY+H*0.16);
+  hand.classList.remove('show'); writing=false;
+}
+
+// ════════════════════════════════════════════════
+// TEXT ANIMATION (fallback — all other topics)
+// ════════════════════════════════════════════════
+async function animateBoard(text){
+  const outer=document.getElementById('boardOuter');
+  const inner=document.getElementById('boardInner');
+  const canvas=document.getElementById('drawCanvas');
+  const textLayer=document.getElementById('textLayer');
+  const bt=document.getElementById('boardText');
+  const caret=document.getElementById('caret');
+  const hand=document.getElementById('hand');
+  const be=document.getElementById('boardEmpty');
+  be.style.display='none'; canvas.classList.remove('show');
+  textLayer.classList.add('show'); hand.classList.add('show');
+  bt.innerHTML=''; caret.style.display='inline-block'; bt.appendChild(caret);
+  let displayed='';
+  for(let i=0;i<text.length;i++){
+    displayed+=text[i];
+    bt.innerHTML='';
+    const span=document.createElement('span'); span.textContent=displayed;
+    bt.appendChild(span); bt.appendChild(caret);
+    inner.scrollTop=inner.scrollHeight;
+    const outerRect=outer.getBoundingClientRect(), caretRect=caret.getBoundingClientRect();
+    hand.style.left=Math.max(0,Math.min(caretRect.left-outerRect.left-6,outer.offsetWidth-30))+'px';
+    hand.style.top=Math.max(0,Math.min(caretRect.top-outerRect.top-10,outer.offsetHeight-30))+'px';
+    const ch=text[i];
+    let delay=28;
+    if(ch===' ')delay=12; if(ch==='\n')delay=90;
+    if('.!?'.includes(ch))delay=130; if(',;:'.includes(ch))delay=70;
+    await sleep(delay+Math.random()*12);
+  }
+  caret.style.display='none'; hand.classList.remove('show'); writing=false;
+}
+
+// ════════════════════════════════════════════════
+// VOICE
+// ════════════════════════════════════════════════
+function speakText(text){
+  if(!window.speechSynthesis){writing=false;return;}
+  stopVoice(); window.speechSynthesis.cancel();
+  setTimeout(()=>{
+    utt=new SpeechSynthesisUtterance(text);
+    utt.rate=0.85; utt.pitch=1.05; utt.volume=1;
+    const voices=window.speechSynthesis.getVoices();
+    const pick=voices.find(v=>v.lang==='en-US'&&v.name.toLowerCase().includes('google'))
+              ||voices.find(v=>v.lang.startsWith('en')&&!v.localService)
+              ||voices.find(v=>v.lang.startsWith('en'))||voices[0];
+    if(pick) utt.voice=pick;
+    utt.onstart=()=>{ speaking=true; document.getElementById('vbtn').classList.add('speaking'); document.getElementById('vbtn').textContent='⏸️'; document.getElementById('vlabel').textContent='Speaking...'; document.getElementById('vbar').classList.add('show'); setWaves(true); };
+    utt.onend=utt.onerror=()=>{ speaking=false; document.getElementById('vbtn').classList.remove('speaking'); document.getElementById('vbtn').textContent='🔊'; document.getElementById('vlabel').textContent='Tap to hear again'; setWaves(false); };
+    window.speechSynthesis.speak(utt);
+  },100);
+}
+function toggleVoice(){ unlockAudio(); if(speaking) stopVoice(); else speakText(curA); }
+function stopVoice(){
+  if(window.speechSynthesis) window.speechSynthesis.cancel();
+  speaking=false;
+  const vb=document.getElementById('vbtn'); if(vb){vb.classList.remove('speaking');vb.textContent='🔊';}
+  const vl=document.getElementById('vlabel'); if(vl) vl.textContent='Tap to hear again';
+  setWaves(false);
+}
+function setWaves(on){ for(let i=1;i<=7;i++){const el=document.getElementById('w'+i);if(el) on?el.classList.add('on'):el.classList.remove('on');} }
+
+// ════════════════════════════════════════════════
+// UI HELPERS
+// ════════════════════════════════════════════════
+function addMsg(text,type){
+  const area=document.getElementById('chat'), thinking=document.getElementById('thinking');
+  const m=document.createElement('div'); m.className=`msg ${type}`; m.innerHTML=text;
+  area.insertBefore(m,thinking); area.scrollTop=area.scrollHeight;
+}
+function setLoading(on){
+  document.getElementById('thinking').classList.toggle('show',on);
+  document.getElementById('pbar').classList.toggle('show',on);
+  document.getElementById('sbtn').disabled=on;
+  if(on) document.getElementById('chat').scrollTop=9999;
+}
+function showActions(){ document.getElementById('actions').classList.add('show'); }
+function hideActions(){ document.getElementById('actions').classList.remove('show'); }
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+window.addEventListener('load',()=>{
+  if(window.speechSynthesis){ window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged=()=>window.speechSynthesis.getVoices(); }
+  const outer=document.getElementById('boardOuter'), canvas=document.getElementById('drawCanvas');
+  canvas.width=outer.offsetWidth; canvas.height=outer.offsetHeight;
+});
+</script>
+</body>
+</html>
